@@ -6,7 +6,7 @@ resolution = true
 skip-lint = false
 
 [programs.devnet]
-medcheck = "11111111111111111111111111111111"
+medcheck = "4Y6YWxqFZWV3WVjBLmVbgTdTYU2EHdgVUY2sf4eeUj4t"
 
 [provider]
 cluster = "devnet"

@@ -1,7 +1,7 @@
 use anchor_lang::prelude::*;
 
 // Placeholder id. Run `anchor keys sync` to replace it with your real one.
-declare_id!("11111111111111111111111111111111");
+declare_id!("4Y6YWxqFZWV3WVjBLmVbgTdTYU2EHdgVUY2sf4eeUj4t");
 
 #[program]
 pub mod medcheck {
