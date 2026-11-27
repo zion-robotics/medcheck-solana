@@ -1,0 +1,23 @@
+import { NextResponse } from "next/server";
+import { db } from "@/lib/supabase";
+
+const KEYWORDS = /alert|recall|fake|counterfeit|falsified|withdraw|substandard/i;
+
+export async function POST(req: Request) {
+  if (req.headers.get("authorization") !== `Bearer ${process.env.CRON_SECRET}`) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  const r = await fetch("https://api.firecrawl.dev/v1/scrape", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${process.env.FIRECRAWL_API_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ url: process.env.FIRECRAWL_TARGET_URL, formats: ["markdown"] }),
+  });
+  if (!r.ok) return NextResponse.json({ error: "Firecrawl request failed" }, { status: 502 });
+  const md: string = (await r.json())?.data?.markdown ?? "";
+  const rows: { title: string; url: string; source: string }[] = [];
+  for (const m of md.matchAll(/\[([^\]]{12,200})\]\((https?:\/\/[^)\s]+)\)/g)) {
+    if (KEYWORDS.test(m[1])) rows.push({ title: m[1].trim(), url: m[2], source: "firecrawl" });
+  }
+  if (rows.length) await db().from("alerts").upsert(rows, { onConflict: "url" });
+  return NextResponse.json({ saved: rows.length });
+}
