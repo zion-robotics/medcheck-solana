@@ -32,9 +32,5 @@ export async function POST(req: Request) {
     const { error } = await db().from("alerts").upsert(rows, { onConflict: "url" });
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   }
-  return NextResponse.json({
-    saved: rows.length,
-    mdLength: md.length,
-    sampleRows: md.split("\n").filter((l) => DATE.test(l)).slice(0, 2).map((l) => l.slice(0, 300)),
-  });
+  return NextResponse.json({ saved: rows.length });
 }
