@@ -24,8 +24,9 @@ export default function Manufacturer() {
       tx.recentBlockhash = bh.blockhash;
       const sim = await connection.simulateTransaction(tx);
 if (sim.value.err) throw new Error("Simulation failed: " + JSON.stringify(sim.value.err) + " | " + (sim.value.logs || []).slice(-4).join(" | "));
-      const { signature } = await sol.signAndSendTransaction(tx);
-      await connection.confirmTransaction(signature, "confirmed");
+      const signed = await sol.signTransaction(tx);
+const signature = await connection.sendRawTransaction(signed.serialize());
+await connection.confirmTransaction({ signature, blockhash: bh.blockhash, lastValidBlockHeight: bh.lastValidBlockHeight }, "confirmed");
       setMsg(signature);
     } catch (e: any) {
       setErr(e?.message || "Transaction failed. Check your devnet balance and the batch code.");
