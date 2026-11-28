@@ -2,9 +2,11 @@
 import { useRef, useState } from "react";
 import { LANGS, Lang } from "@/lib/messages";
 
-const SEAL: Record<string, string> = {
-  genuine: "Genuine", recalled: "Recalled", expired: "Expired", unregistered: "Not registered", flagged: "Flagged",
-};
+const SEAL: Record<string, string> = { genuine: "Genuine", recalled: "Recalled", expired: "Expired", unregistered: "Unregistered", flagged: "Flagged" };
+
+function ShieldIcon() {
+  return <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3 20 6v6.2c0 4.8-3.2 8.4-8 10.8-4.8-2.4-8-6-8-10.8V6l8-3Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/><path d="m8 12 2.5 2.5L16 9" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>;
+}
 
 export default function Verify() {
   const [code, setCode] = useState("");
@@ -28,39 +30,60 @@ export default function Verify() {
 
   async function verify() {
     setBusy(true); setErr(""); setRes(null);
-    const r = await fetch("/api/verify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code, product, lang }) });
-    const j = await r.json();
-    setBusy(false);
-    if (!r.ok) return setErr(j.error || "Something went wrong. Try again.");
-    setRes(j);
-    speak(j.message);
+    try {
+      const r = await fetch("/api/verify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code, product, lang }) });
+      const j = await r.json();
+      if (!r.ok) { setErr(j.error || "Something went wrong. Try again."); return; }
+      setRes(j);
+      speak(j.message);
+    } catch {
+      setErr("We couldn’t reach the verification service. Please try again.");
+    } finally { setBusy(false); }
   }
 
   return (
-    <>
-      <h1>Is this drug batch real?</h1>
-      <p className="lead">Enter the batch code from the pack. You get a verdict on screen and spoken aloud.</p>
-      <label htmlFor="code">Batch code</label>
-      <input id="code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="MC-DEMO-001" />
-      <label htmlFor="product">Product name (optional)</label>
-      <input id="product" value={product} onChange={(e) => setProduct(e.target.value)} placeholder="Paracetamol 500mg" />
-      <label htmlFor="lang">Voice language</label>
-      <select id="lang" value={lang} onChange={(e) => setLang(e.target.value as Lang)}>
-        {Object.entries(LANGS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-      </select>
-      <button onClick={verify} disabled={busy || !code.trim()}>{busy ? "Checking..." : "Verify batch"}</button>
-      {err && <p className="err" role="alert">{err}</p>}
-      {res && (
-        <section aria-live="polite">
-          <div className={`seal ${res.status}`}>{SEAL[res.status]}</div>
-          <p className="verdict">{res.message}</p>
-          {res.product && <p className="meta">Product: {res.product}</p>}
-          {res.expiry && <p className="meta">Expires: {new Date(res.expiry * 1000).toLocaleDateString()}</p>}
-          {res.alerts?.map((a: any) => <p key={a.url} className="meta">Alert: <a href={a.url}>{a.title}</a></p>)}
-          <button className="alt" onClick={() => speak(res.message)}>Play again</button>
+    <div className="page-shell">
+      <section className="home-grid" aria-labelledby="home-title">
+        <div className="hero-copy">
+          <div className="eyebrow">Medicine you can trust</div>
+          <h1 id="home-title">Know what&apos;s in your <span>medicine.</span></h1>
+          <p className="lead">One quick check can make all the difference. Verify a batch against its secure record and get a clear answer, read or spoken aloud.</p>
+          <div className="hero-kicker"><span className="pulse-dot" aria-hidden="true"/>A safer way to check what matters</div>
+        </div>
+        <section className="verify-card" aria-label="Verify a medicine batch">
+          <div className="card-heading">
+            <div><h2>Check a medicine</h2><p>Enter the batch details from the pack.</p></div>
+            <span className="secure-tag"><ShieldIcon/> Secure check</span>
+          </div>
+          <label htmlFor="code">Batch code</label>
+          <input id="code" value={code} onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing && e.keyCode !== 229 && code.trim() && !busy) verify(); }} placeholder="e.g. MC-DEMO-001" autoComplete="off" />
+          <label htmlFor="product">Product name <span className="meta">(optional)</span></label>
+          <input id="product" value={product} onChange={(e) => setProduct(e.target.value)} placeholder="e.g. Paracetamol 500mg" />
+          <label htmlFor="lang">Spoken result language</label>
+          <select id="lang" value={lang} onChange={(e) => setLang(e.target.value as Lang)}>
+            {Object.entries(LANGS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
+          <button onClick={verify} disabled={busy || !code.trim()} aria-live="polite">
+            {busy ? <><span className="loading-mark" aria-hidden="true"/>Checking batch…</> : <>Verify this batch <span className="button-arrow" aria-hidden="true">→</span></>}
+          </button>
+          {err && <p className="err" role="alert">{err}</p>}
+          {res && <section className="result-card" aria-live="polite" aria-label="Verification result">
+            <div className={`seal ${res.status}`}>{SEAL[res.status] || "Review"}</div>
+            <p className="verdict">{res.message}</p>
+            {res.product && <p className="meta">Product: {res.product}</p>}
+            {res.expiry && <p className="meta">Expires: {new Date(res.expiry * 1000).toLocaleDateString()}</p>}
+            {res.alerts?.map((a: any) => <p className="meta" key={a.url}>Alert: <a href={a.url} target="_blank" rel="noreferrer">{a.title}</a></p>)}
+            <button className="alt" onClick={() => speak(res.message)}>Play result again</button>
+          </section>}
+          <audio ref={audio} />
         </section>
-      )}
-      <audio ref={audio} />
-    </>
+      </section>
+      <div className="trust-strip" aria-label="About MedCheck">
+        <div className="trust-item"><span className="trust-icon"><ShieldIcon/></span>Tamper-resistant records</div>
+        <div className="trust-item"><span className="trust-icon" aria-hidden="true">◎</span>Easy-to-understand results</div>
+        <div className="trust-item"><span className="trust-icon" aria-hidden="true">◖</span>Hear it in your language</div>
+      </div>
+      <section className="proof-section"><h2>Confidence, from pack to <span>patient.</span></h2><p>MedCheck helps people make informed choices by checking medicine batches against their registration and recall status. If something doesn&apos;t look right, report it so the community can stay informed.</p></section>
+    </div>
   );
 }
