@@ -20,7 +20,8 @@ export default function Manufacturer() {
       const m = new PublicKey(publicKey.toString());
       const tx = new Transaction().add(build(m));
       tx.feePayer = m;
-      tx.recentBlockhash = (await connection.getLatestBlockhash()).blockhash;
+      const bh = await connection.getLatestBlockhash();
+      tx.recentBlockhash = bh.blockhash;
       const sim = await connection.simulateTransaction(tx);
 if (sim.value.err) throw new Error("Simulation failed: " + JSON.stringify(sim.value.err) + " | " + (sim.value.logs || []).slice(-4).join(" | "));
       const { signature } = await sol.signAndSendTransaction(tx);
