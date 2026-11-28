@@ -25,7 +25,7 @@ export default function Manufacturer() {
       const sim = await connection.simulateTransaction(tx);
 if (sim.value.err) throw new Error("Simulation failed: " + JSON.stringify(sim.value.err) + " | " + (sim.value.logs || []).slice(-4).join(" | "));
       const signed = await sol.signTransaction(tx);
-const signature = await connection.sendRawTransaction(signed.serialize());
+const signature = await connection.sendRawTransaction(signed.serialize(), { skipPreflight: true, maxRetries: 5 });
 await connection.confirmTransaction({ signature, blockhash: bh.blockhash, lastValidBlockHeight: bh.lastValidBlockHeight }, "confirmed");
       setMsg(signature);
     } catch (e: any) {
