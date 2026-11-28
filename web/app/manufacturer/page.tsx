@@ -21,6 +21,8 @@ export default function Manufacturer() {
       const tx = new Transaction().add(build(m));
       tx.feePayer = m;
       tx.recentBlockhash = (await connection.getLatestBlockhash()).blockhash;
+      const sim = await connection.simulateTransaction(tx);
+if (sim.value.err) throw new Error("Simulation failed: " + JSON.stringify(sim.value.err) + " | " + (sim.value.logs || []).slice(-4).join(" | "));
       const { signature } = await sol.signAndSendTransaction(tx);
       await connection.confirmTransaction(signature, "confirmed");
       setMsg(signature);
