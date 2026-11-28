@@ -1,23 +1,40 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/supabase";
 
-const KEYWORDS = /alert|recall|fake|counterfeit|falsified|withdraw|substandard/i;
+const DATE = /\b\d{1,2}-[A-Za-z]{3}-\d{2}\b/;
 
 export async function POST(req: Request) {
   if (!process.env.CRON_SECRET || req.headers.get("authorization") !== `Bearer ${process.env.CRON_SECRET}`) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  const target = process.env.FIRECRAWL_TARGET_URL!;
   const r = await fetch("https://api.firecrawl.dev/v1/scrape", {
     method: "POST",
     headers: { Authorization: `Bearer ${process.env.FIRECRAWL_API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ url: process.env.FIRECRAWL_TARGET_URL, formats: ["markdown"], onlyMainContent: false, waitFor: 5000 }),
+    body: JSON.stringify({ url: target, formats: ["markdown"], onlyMainContent: false, waitFor: 5000 }),
   });
   if (!r.ok) return NextResponse.json({ error: "Firecrawl request failed" }, { status: 502 });
   const md: string = (await r.json())?.data?.markdown ?? "";
-  const rows: { title: string; url: string; source: string }[] = [];
-  for (const m of md.matchAll(/\[([^\]]{12,200})\]\((https?:\/\/[^)\s]+)\)/g)) {
-    if (m[1].length > 30 && KEYWORDS.test(m[1])) rows.push({ title: m[1].trim(), url: m[2], source: "firecrawl" });
+
+  const found = new Map<string, { title: string; url: string; source: string }>();
+  for (const line of md.split("\n")) {
+    if (!line.startsWith("|") || !DATE.test(line)) continue;
+    const cells = line.split("|").map((c) => c.trim()).filter(Boolean);
+    const cell = cells.find((c) => c.length > 30 && /Alert|Recall|Blacklist|Notice/i.test(c));
+    if (!cell) continue;
+    const link = cell.match(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/);
+    const title = (link ? link[1] : cell).replace(/<br>/g, " ").replace(/\s+/g, " ").trim();
+    const url = link ? link[2] : `${target}#${encodeURIComponent(title.slice(0, 80))}`;
+    found.set(url, { title, url, source: "firecrawl" });
   }
-  const i = md.search(/Public Alert|Alert No/i);
-return NextResponse.json({ saved: rows.length, mdLength: md.length, found: i, sample: i >= 0 ? md.slice(Math.max(0, i - 300), i + 900) : md.slice(8000, 9500) });;
+  const rows = Array.from(found.values());
+  if (rows.length) {
+    const { error } = await db().from("alerts").upsert(rows, { onConflict: "url" });
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+  return NextResponse.json({
+    saved: rows.length,
+    mdLength: md.length,
+    sampleRows: md.split("\n").filter((l) => DATE.test(l)).slice(0, 2).map((l) => l.slice(0, 300)),
+  });
 }
