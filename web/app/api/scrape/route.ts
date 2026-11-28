@@ -18,6 +18,6 @@ export async function POST(req: Request) {
   for (const m of md.matchAll(/\[([^\]]{12,200})\]\((https?:\/\/[^)\s]+)\)/g)) {
     if (m[1].length > 30 && KEYWORDS.test(m[1])) rows.push({ title: m[1].trim(), url: m[2], source: "firecrawl" });
   }
-  if (rows.length) await db().from("alerts").upsert(rows, { onConflict: "url" });
-  return NextResponse.json({ saved: rows.length, mdLength: md.length, sample: md.slice(0, 600) });
+  const i = md.search(/Public Alert|Alert No/i);
+return NextResponse.json({ saved: rows.length, mdLength: md.length, found: i, sample: i >= 0 ? md.slice(Math.max(0, i - 300), i + 900) : md.slice(8000, 9500) });;
 }
