@@ -16,7 +16,7 @@ export async function POST(req: Request) {
   const md: string = (await r.json())?.data?.markdown ?? "";
   const rows: { title: string; url: string; source: string }[] = [];
   for (const m of md.matchAll(/\[([^\]]{12,200})\]\((https?:\/\/[^)\s]+)\)/g)) {
-    if (KEYWORDS.test(m[1])) rows.push({ title: m[1].trim(), url: m[2], source: "firecrawl" });
+    if (m[1].length > 30 && KEYWORDS.test(m[1])) rows.push({ title: m[1].trim(), url: m[2], source: "firecrawl" });
   }
   if (rows.length) await db().from("alerts").upsert(rows, { onConflict: "url" });
   return NextResponse.json({ saved: rows.length });
