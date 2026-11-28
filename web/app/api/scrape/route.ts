@@ -22,7 +22,7 @@ export async function POST(req: Request) {
     const cells = line.split("|").map((c) => c.trim()).filter(Boolean);
     const cell = cells.find((c) => c.length > 30 && /Alert|Recall|Blacklist|Notice/i.test(c));
     if (!cell) continue;
-    const link = cell.match(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/);
+    const link = cell.match(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)(?:\s+"[^"]*")?\)/);
     const title = (link ? link[1] : cell).replace(/<br>/g, " ").replace(/\s+/g, " ").trim();
     const url = link ? link[2] : `${target}#${encodeURIComponent(title.slice(0, 80))}`;
     found.set(url, { title, url, source: "firecrawl" });
