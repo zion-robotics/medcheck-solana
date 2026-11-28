@@ -10,6 +10,6 @@ export async function POST(req: Request) {
     },
     body: JSON.stringify({ text, model_id: process.env.ELEVENLABS_MODEL || "eleven_multilingual_v2" }),
   });
-  if (!r.ok) return new Response("Voice unavailable", { status: 502 });
+if (!r.ok) return new Response(`ElevenLabs ${r.status}: ${await r.text()}`, { status: 502 });
   return new Response(r.body, { headers: { "Content-Type": "audio/mpeg" } });
 }
