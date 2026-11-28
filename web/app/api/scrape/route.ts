@@ -4,7 +4,7 @@ import { db } from "@/lib/supabase";
 const KEYWORDS = /alert|recall|fake|counterfeit|falsified|withdraw|substandard/i;
 
 export async function POST(req: Request) {
-  if (req.headers.get("authorization") !== `Bearer ${process.env.CRON_SECRET}`) {
+  if (!process.env.CRON_SECRET || req.headers.get("authorization") !== `Bearer ${process.env.CRON_SECRET}`) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const r = await fetch("https://api.firecrawl.dev/v1/scrape", {
