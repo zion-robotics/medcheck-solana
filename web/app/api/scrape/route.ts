@@ -10,7 +10,7 @@ export async function POST(req: Request) {
   const r = await fetch("https://api.firecrawl.dev/v1/scrape", {
     method: "POST",
     headers: { Authorization: `Bearer ${process.env.FIRECRAWL_API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ url: process.env.FIRECRAWL_TARGET_URL, formats: ["markdown"] }),
+    body: JSON.stringify({ url: process.env.FIRECRAWL_TARGET_URL, formats: ["markdown"], onlyMainContent: false, waitFor: 5000 }),
   });
   if (!r.ok) return NextResponse.json({ error: "Firecrawl request failed" }, { status: 502 });
   const md: string = (await r.json())?.data?.markdown ?? "";
@@ -19,5 +19,5 @@ export async function POST(req: Request) {
     if (m[1].length > 30 && KEYWORDS.test(m[1])) rows.push({ title: m[1].trim(), url: m[2], source: "firecrawl" });
   }
   if (rows.length) await db().from("alerts").upsert(rows, { onConflict: "url" });
-  return NextResponse.json({ saved: rows.length });
+  return NextResponse.json({ saved: rows.length, mdLength: md.length, sample: md.slice(0, 600) });
 }
